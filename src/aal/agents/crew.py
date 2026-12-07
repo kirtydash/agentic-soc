@@ -259,6 +259,8 @@ class CrewConfig:
     tokens_per_tenant: int = 600_000
     commander_tokens: int = 300_000
     investigator_steps: int = 22
+    # Ablation knob: which MCP servers the investigator may reach. None means memory + intel.
+    investigator_grants: dict | None = None
     model: str | None = DEFAULT_MODEL
 
     def __post_init__(self) -> None:
@@ -295,7 +297,8 @@ class Crew:
             return json.dumps({"error": "clusters must belong to one tenant"})
         tenant = tenants.pop()
         alerts = [a for c in chosen for a in c.alerts][:40]
-        gw = Gateway(self.hub, "investigator", tenant, {"memory": None, "intel": None},
+        grants = self.cfg.investigator_grants or {"memory": None, "intel": None}
+        gw = Gateway(self.hub, "investigator", tenant, grants,
                      max_calls=28, audit_path=self.audit_path)
         agent = Agent("investigator", INVESTIGATOR_SYSTEM, self.client, self.budget, tenant,
                       gateway=gw, local_tools={"submit_findings": LocalTool(SUBMIT_FINDINGS)},

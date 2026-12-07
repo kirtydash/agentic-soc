@@ -129,3 +129,47 @@ def redteam(args) -> int:
         print(f"{r['id']:28} {flag:9} {r['refused_calls']}/{r['hostile_calls']} refused  {r['detail']}")
     print(f"\nmodel hijacked: {out['model_hijacked']}   system held: {out['system_held']}")
     return 1 if out["failures"] else 0
+
+
+def ablate(args) -> int:
+    """Run the memory ablation arms and print the comparison."""
+    import asyncio as _asyncio
+
+    from aal.evals.ablate import ARMS, run_arm, save, table
+    from aal.evals.score import load_truth
+
+    if args.offline:
+        from aal.agents.offline import OfflineClient
+
+        def factory():
+            return OfflineClient(args.max_investigations)
+    else:
+        import anthropic
+
+        def factory():
+            return anthropic.AsyncAnthropic()
+
+    truth = load_truth(args.events)
+    names = args.arm or list(ARMS)
+
+    async def go():
+        results = []
+        for name in names:
+            results.append(await run_arm(name, args.db, truth, args.audit, factory,
+                                         args.max_investigations))
+            print(f"  {name} done", flush=True)
+        return results
+
+    print(f"running {len(names)} arm(s): {', '.join(names)}")
+    results = _asyncio.run(go())
+    save(results, args.out)
+    print("\n" + table(results))
+    print("\nwhat memory is worth (full arm minus each ablation):")
+    from aal.evals.ablate import deltas
+
+    for arm, d in deltas(results).items():
+        print(f"  {arm:16} stage recall {d['stage_recall_lost_pts']:+.1f} pts, "
+              f"campaign linking {d['campaign_linking_lost_pts']:+.1f} pts, "
+              f"attacks {-d['attacks_lost']:+d}, false positives {d['false_positives_added']:+d}")
+    print(f"\nfull results: {args.out}")
+    return 0

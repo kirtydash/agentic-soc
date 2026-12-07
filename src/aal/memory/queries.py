@@ -13,6 +13,7 @@ from __future__ import annotations
 import itertools
 import json
 import math
+import re
 import statistics
 from collections import defaultdict
 from pathlib import Path
@@ -24,6 +25,7 @@ from aal.memory.store import connect_ro
 from aal.memory.vectors import embed, from_blob
 
 MAX_STR = 300
+_EVENTS_SOURCE = re.compile(r"\b(FROM|JOIN)\s+events\b", re.IGNORECASE)
 ENTITY_COLUMNS = {
     "host": "host", "user": "user", "process": "process",
     "file_hash": "file_hash", "dest_ip": "dest_ip",
@@ -51,9 +53,34 @@ def _row(r) -> dict:
     return out
 
 
+class _RetentionConn:
+    """Every read of `events` is rewritten to exclude anything older than the retention cutoff.
+
+    Enforcing it here rather than in each query means a method added later cannot forget: the
+    ablation is fail-closed by construction, and there is one place to audit.
+    """
+
+    def __init__(self, conn, cutoff: float) -> None:
+        self._conn = conn
+        self.cutoff = cutoff
+
+    def execute(self, sql: str, args=()):
+        scoped = _EVENTS_SOURCE.sub(
+            rf"\1 (SELECT * FROM events WHERE ts >= {self.cutoff}) ", sql)
+        return self._conn.execute(scoped, args)
+
+
 class MemoryQueries:
-    def __init__(self, db: Path) -> None:
-        self.conn = connect_ro(db)
+    def __init__(self, db: Path, retention_s: float | None = None) -> None:
+        raw = connect_ro(db)
+        self._raw = raw
+        self.retention_s = retention_s
+        self.cutoff = None
+        if retention_s is not None:
+            # "Now" is the latest event in memory; retention is measured back from there.
+            now = raw.execute("SELECT MAX(ts) FROM events").fetchone()[0] or 0.0
+            self.cutoff = now - retention_s
+        self.conn = raw if self.cutoff is None else _RetentionConn(raw, self.cutoff)
         self._common_cache: dict[str, set[str]] = {}
 
     # ----------------------------------------------------------------- helpers
@@ -89,7 +116,10 @@ class MemoryQueries:
     def alerts(self, tenant: str | None = None, limit: int = 2000) -> list[dict]:
         q = ("SELECT e.*, a.score, a.reasons FROM alerts a JOIN events e ON e.id = a.event_id"
              + (" WHERE e.tenant=?" if tenant else "") + " ORDER BY e.ts LIMIT ?")
-        rows = self.conn.execute(q, (tenant, limit) if tenant else (limit,)).fetchall()
+        # Deliberately unretained: in a real SOC the alert records are small and kept, while
+        # the raw telemetry behind them ages out. The ablation should limit investigation, not
+        # hide that an alert ever fired.
+        rows = self._raw.execute(q, (tenant, limit) if tenant else (limit,)).fetchall()
         out = []
         for r in rows:
             d = _row(r)

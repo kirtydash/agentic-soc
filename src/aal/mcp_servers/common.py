@@ -10,6 +10,12 @@ def db_path() -> Path:
     return Path(os.environ.get("AAL_MEMORY_DB", "data/memory.db"))
 
 
+def retention_s() -> float | None:
+    """Ablation knob: how far back investigation queries may see, in hours."""
+    hours = os.environ.get("AAL_MEMORY_RETENTION_H")
+    return float(hours) * 3600 if hours else None
+
+
 def audit_path() -> Path:
     return Path(os.environ.get("AAL_AUDIT_LOG", "data/audit.jsonl"))
 

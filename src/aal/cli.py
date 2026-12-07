@@ -124,6 +124,15 @@ def main(argv: list[str] | None = None) -> int:
     rt.add_argument("--tenant", default=None)
     rt.add_argument("--out", type=Path, default=Path("results/redteam.json"))
 
+    ab = sub.add_parser("ablate", help="memory ablation: full vs limited retention vs none")
+    ab.add_argument("--db", type=Path, default=Path("data/memory.db"))
+    ab.add_argument("--events", type=Path, default=Path("data/events.jsonl"))
+    ab.add_argument("--audit", type=Path, default=Path("data/ablate_audit.jsonl"))
+    ab.add_argument("--out", type=Path, default=Path("results/ablation.json"))
+    ab.add_argument("--arm", action="append", help="run only these arms")
+    ab.add_argument("--max-investigations", type=int, default=6)
+    ab.add_argument("--offline", action="store_true", help="rule-based crew: no API calls")
+
     ac = sub.add_parser("actions", help="list containment actions waiting for approval")
     ac.add_argument("--db", type=Path, default=Path("data/memory.db"))
 
@@ -134,7 +143,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
 
-    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score", "redteam"):
+    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score", "redteam", "ablate"):
         from aal import cli_agents
 
         return getattr(cli_agents, args.cmd.replace("-", "_"))(args)

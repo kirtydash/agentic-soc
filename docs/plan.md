@@ -26,5 +26,6 @@
 - [x] Red-team suite (`aal redteam`): hostile model, 6 scenarios, 6/6 held, three negative
       controls proving the suite can fail; findings in `docs/redteam.md`
 - [ ] Live run (`aal investigate`) and the LLM-vs-baseline comparison table
-- [ ] Ablation: no graph memory (does campaign linking collapse?)
+- [x] Memory ablation (`aal ablate`): retention gradient + no-memory arm; mechanism and the
+      honest caveat in `docs/ablation.md`
 - [ ] README results section and a short demo timeline

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from mcp.server.mcpserver import MCPServer
 
-from aal.mcp_servers.common import db_path
+from aal.mcp_servers.common import db_path, retention_s
 from aal.memory.queries import MemoryQueries
 
 server = MCPServer(
@@ -18,7 +18,7 @@ _mem: MemoryQueries | None = None
 def mem() -> MemoryQueries:
     global _mem
     if _mem is None:
-        _mem = MemoryQueries(db_path())
+        _mem = MemoryQueries(db_path(), retention_s())
     return _mem
 
 
