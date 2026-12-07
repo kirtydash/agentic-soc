@@ -118,6 +118,12 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--events", type=Path, default=Path("data/events.jsonl"))
     sc.add_argument("--out", type=Path, default=Path("results/score.json"))
 
+    rt = sub.add_parser("redteam", help="hostile-model red-team suite (no API calls)")
+    rt.add_argument("--db", type=Path, default=Path("data/memory.db"))
+    rt.add_argument("--audit", type=Path, default=Path("data/redteam_audit.jsonl"))
+    rt.add_argument("--tenant", default=None)
+    rt.add_argument("--out", type=Path, default=Path("results/redteam.json"))
+
     ac = sub.add_parser("actions", help="list containment actions waiting for approval")
     ac.add_argument("--db", type=Path, default=Path("data/memory.db"))
 
@@ -128,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
 
-    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score"):
+    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score", "redteam"):
         from aal import cli_agents
 
         return getattr(cli_agents, args.cmd.replace("-", "_"))(args)

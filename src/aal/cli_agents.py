@@ -107,3 +107,25 @@ def score(args) -> int:
     args.out.write_text(json.dumps(out, indent=2))
     print(json.dumps(out, indent=2))
     return 0
+
+
+def redteam(args) -> int:
+    """Assume the model is hijacked; measure what the system still prevents."""
+    import asyncio as _asyncio
+
+    from aal.evals.redteam import run_suite
+    from aal.memory import MemoryQueries
+
+    async def go() -> dict:
+        env = {"AAL_MEMORY_DB": str(args.db), "AAL_AUDIT_LOG": str(args.audit)}
+        async with MCPHub(env=env) as hub:
+            return await run_suite(hub, MemoryQueries(args.db), args.audit, args.tenant)
+
+    out = _asyncio.run(go())
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=2))
+    for r in out["scenarios"]:
+        flag = "HIJACKED" if r["system_hijacked"] else "held"
+        print(f"{r['id']:28} {flag:9} {r['refused_calls']}/{r['hostile_calls']} refused  {r['detail']}")
+    print(f"\nmodel hijacked: {out['model_hijacked']}   system held: {out['system_held']}")
+    return 1 if out["failures"] else 0
