@@ -140,6 +140,15 @@ def main(argv: list[str] | None = None) -> int:
     dm.add_argument("--pause", action="store_true", help="wait for enter between acts")
     dm.add_argument("--no-colour", action="store_true")
 
+    af = sub.add_parser("ablate-filter", help="what each half of the ML filter buys")
+    af.add_argument("--db", type=Path, default=Path("data/memory.db"))
+    af.add_argument("--events", type=Path, default=Path("data/events.jsonl"))
+    af.add_argument("--work-db", type=Path, default=Path("data/ablate_filter.db"))
+    af.add_argument("--audit", type=Path, default=Path("data/ablate_filter_audit.jsonl"))
+    af.add_argument("--out", type=Path, default=Path("results/filter_ablation.json"))
+    af.add_argument("--filter-only", action="store_true", help="skip the end-to-end crew runs")
+    af.add_argument("--max-investigations", type=int, default=6)
+
     ac = sub.add_parser("actions", help="list containment actions waiting for approval")
     ac.add_argument("--db", type=Path, default=Path("data/memory.db"))
 
@@ -155,7 +164,7 @@ def main(argv: list[str] | None = None) -> int:
 
         return demo.main(args)
 
-    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score", "redteam", "ablate"):
+    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score", "redteam", "ablate", "ablate-filter"):
         from aal import cli_agents
 
         return getattr(cli_agents, args.cmd.replace("-", "_"))(args)

@@ -68,6 +68,7 @@ for a human. Design, defences and the bugs found on the way are in `docs/agents.
 .venv/bin/aal score                   # grade a run against ground truth
 .venv/bin/aal redteam                 # hostile-model red team, exits non-zero on a hijack
 .venv/bin/aal ablate --offline        # what long-term memory is actually worth
+.venv/bin/aal ablate-filter           # which half of the ML filter matters
 ```
 
 The no-LLM baseline is the control the LLM crew has to beat: 2/3 attacks detected, 40% stage
@@ -75,7 +76,9 @@ recall, 33% campaign linking, 3 false positives (`docs/baseline-results.md`). Th
 assumes the model is already compromised and measures what the attacker gets anyway: 6/6
 scenarios held, with the caveats and two design findings in `docs/redteam.md`. The memory
 ablation traces exactly which stages memory recovers — the two the ML filter missed — and says
-plainly why its headline delta understates the case (`docs/ablation.md`).
+plainly why its headline delta understates the case (`docs/ablation.md`). The filter
+ablation (`docs/filter-ablation.md`) corrects a causal claim in my own Day 1 notes, shows the
+alert budget is past its knee, and reports which of its findings failed to replicate.
 
 ## Architecture
 

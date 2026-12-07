@@ -29,4 +29,6 @@
 - [x] Memory ablation (`aal ablate`): retention gradient + no-memory arm; mechanism and the
       honest caveat in `docs/ablation.md`
 - [x] `aal demo`: eight-act narrated walkthrough, runs offline in ~25s
+- [x] Filter ablation (`aal ablate-filter`): 2x2 design, budget sweep, random control,
+      end-to-end arms; corrections in `docs/filter-ablation.md`
 - [ ] README results section once the live run exists

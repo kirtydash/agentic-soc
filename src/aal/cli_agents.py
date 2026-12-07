@@ -173,3 +173,86 @@ def ablate(args) -> int:
               f"attacks {-d['attacks_lost']:+d}, false positives {d['false_positives_added']:+d}")
     print(f"\nfull results: {args.out}")
     return 0
+
+
+def ablate_filter(args) -> int:
+    """What each half of the filter buys, and what each alert costs."""
+    import asyncio as _asyncio
+
+    from aal.agents.crew import Crew, CrewConfig
+    from aal.agents.offline import OfflineClient
+    from aal.evals.ablate_filter import (
+        ARMS,
+        END_TO_END,
+        run_filter_arm,
+        swap_alerts,
+        table,
+        working_copy,
+    )
+    from aal.evals.score import load_truth
+    from aal.evals.score import score as grade
+    from aal.memory import MemoryQueries
+    from aal.stream import read_events
+
+    events = list(read_events(args.events))
+    truth = load_truth(args.events)
+    print(f"{len(events):,} events; running {len(ARMS)} filter arm(s)")
+
+    budget = None
+    rows, alerts_by_arm = [], {}
+    for arm in ARMS:
+        row, alerts = run_filter_arm(arm, events, budget)
+        if arm.name == "hybrid":
+            budget = row["alerts"]  # the random control gets exactly this many
+        rows.append(row)
+        alerts_by_arm[arm.name] = alerts
+        print(f"  {arm.name} done", flush=True)
+    # the control depends on the hybrid arm's size, so it is re-run once that is known
+    control = next(a for a in ARMS if a.config is None)
+    row, alerts = run_filter_arm(control, events, budget)
+    rows[[r["arm"] for r in rows].index(control.name)] = row
+    alerts_by_arm[control.name] = alerts
+
+    end_to_end = {}
+    if not args.filter_only:
+        db = working_copy(args.db, args.work_db)
+        for name in END_TO_END:
+            swap_alerts(db, alerts_by_arm[name])
+
+            async def go(db=db):
+                env = {"AAL_MEMORY_DB": str(db), "AAL_AUDIT_LOG": str(args.audit)}
+                async with MCPHub(env=env) as hub:
+                    crew = Crew(OfflineClient(args.max_investigations), hub, MemoryQueries(db),
+                                CrewConfig(max_investigations=args.max_investigations),
+                                audit_path=args.audit)
+                    return await crew.run()
+
+            end_to_end[name] = grade(_asyncio.run(go()), truth)
+            print(f"  end-to-end {name} done", flush=True)
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps({"filter_arms": rows, "end_to_end": end_to_end}, indent=2))
+
+    cols = [("arm", "arm"), ("alerts", "alerts"), ("stage_recall_pct", "stage recall"),
+            ("benign_fp_pct", "benign FP %"), ("hard_negative_pct", "hard neg %"),
+            ("llm_cost_usd", "LLM $"), ("note", "note")]
+    for group, title in (("design", "design: which half matters"),
+                         ("budget", "budget: what more alerts buy"),
+                         ("control", "control: does it beat chance")):
+        subset = [r for r in rows if r["group"] == group]
+        if group != "design":
+            subset = [r for r in rows if r["arm"] == "hybrid"] + subset
+        print(f"\n{title}")
+        print(table(subset, cols))
+
+    if end_to_end:
+        print("\nend to end (same crew, only the alerts differ)")
+        e2e = [{"arm": k, "attacks": v["attacks_detected"],
+                "stage_recall": f"{v['stage_recall_pct']}%",
+                "campaign_linking": f"{v['campaign_linking_pct']}%",
+                "false_pos": len(v["false_positives"])} for k, v in end_to_end.items()]
+        print(table(e2e, [("arm", "arm"), ("attacks", "attacks"),
+                          ("stage_recall", "stage recall"),
+                          ("campaign_linking", "campaign linking"), ("false_pos", "false pos")]))
+    print(f"\nfull results: {args.out}")
+    return 0

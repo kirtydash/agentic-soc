@@ -32,6 +32,7 @@ from aal.gen.schema import LogEvent
 _IDX = {n: i for i, n in enumerate(FEATURE_NAMES)}
 INDICATORS = ("new_proc_on_host", "encoded", "lolbin", "off_hours", "new_user_on_host", "rdp")
 UNSEEN_TYPE_SCORE = 10.0
+_GLOBAL = "__all__"  # key used when per_type is off
 
 
 def _indicators(X: np.ndarray) -> np.ndarray:
@@ -48,6 +49,12 @@ class FilterConfig:
     seed: int = 7
     novelty_weight: float = 0.15  # relative to forest scores (~0.35-0.75)
     min_type_samples: int = 30  # fewer training rows than this: treat the type as unseen
+    # Ablation knob. "hybrid" is the real filter; the others isolate one half of it.
+    #   forest      density model only, no indicator novelty
+    #   indicators  indicator novelty only, no density model
+    mode: str = "hybrid"
+    # One model and threshold per event type (3) vs a single global pair. Ablation knob.
+    per_type: bool = True
 
 
 @dataclass(frozen=True)
@@ -84,8 +91,9 @@ class HybridFilter:
         counts = _indicators(X).sum(axis=0)
         self.surprise = -np.log((counts + 1) / (len(X) + 2)) / np.log(len(X) + 2)
 
-        for t in np.unique(types_arr):
-            Xt = X[types_arr == t]
+        groups = np.unique(types_arr) if self.cfg.per_type else np.array([_GLOBAL])
+        for t in groups:
+            Xt = X if t == _GLOBAL else X[types_arr == t]
             if len(Xt) < self.cfg.min_type_samples:
                 continue
             forest = IsolationForest(
@@ -101,7 +109,11 @@ class HybridFilter:
     # ------------------------------------------------------------------ scoring
     def _score_type(self, event_type: str, X: np.ndarray) -> np.ndarray:
         novelty = self.cfg.novelty_weight * (_indicators(X) @ self.surprise)
-        forest = self.forests.get(event_type)
+        if self.cfg.mode == "indicators":
+            return novelty
+        if self.cfg.mode == "forest":
+            novelty = np.zeros(len(X))
+        forest = self.forests.get(event_type if self.cfg.per_type else _GLOBAL)
         if forest is None:
             return UNSEEN_TYPE_SCORE + novelty
         return -forest.score_samples(X) + novelty
@@ -129,13 +141,14 @@ class HybridFilter:
         for t, idx in groups.items():
             scores[idx] = self._score_type(t, X[idx])
         for e, x, s in zip(batch, X, scores, strict=True):
-            passed = bool(s > self.thresholds.get(e.event_type, -np.inf))
+            key = e.event_type if self.cfg.per_type else _GLOBAL
+            passed = bool(s > self.thresholds.get(key, -np.inf))
             yield Scored(e, float(s), passed, self._reasons(e, x) if passed else ())
 
     def _reasons(self, e: LogEvent, x: np.ndarray) -> tuple[str, ...]:
         """Human-readable signals, for the agent and the demo."""
         r = []
-        if e.event_type not in self.forests:
+        if self.cfg.per_type and e.event_type not in self.forests:
             r.append("event type unseen in baseline")
         checks = (
             ("encoded", 0, "encoded command"),
