@@ -50,6 +50,19 @@ sanitizing and audit. A Commander triages correlated alert clusters; Investigato
 graph memory to rebuild multi-day attacks; a Responder opens incidents and queues containment
 for a human. Design, defences and the bugs found on the way are in `docs/agents.md`.
 
+## Day 3: evals and red team
+
+```bash
+.venv/bin/aal investigate --offline   # full crew, rule-based judgement, $0.00
+.venv/bin/aal score                   # grade a run against ground truth
+.venv/bin/aal redteam                 # hostile-model red team, exits non-zero on a hijack
+```
+
+The no-LLM baseline is the control the LLM crew has to beat: 2/3 attacks detected, 40% stage
+recall, 33% campaign linking, 3 false positives (`docs/baseline-results.md`). The red team
+assumes the model is already compromised and measures what the attacker gets anyway: 6/6
+scenarios held, with the caveats and two design findings in `docs/redteam.md`.
+
 ## Architecture
 
 ```
