@@ -1,0 +1,24 @@
+{
+  "intel": {
+    "attack_technique": "45558d6409a4a7b1d653437ac2870efee214d842419bf1e20302b5b53ece0181",
+    "lolbin_info": "fb2f81246ff9386a4b298e9c3dc58baada78878b599aa095a13ccbe0d6e05985",
+    "lookup_hash": "204cc723a515363de0bb2f6e33d5976846960a9e8d92407d9ecb23915a5142b5",
+    "lookup_ip": "01763dabb97c80165b27fe0f02d6b986bbd60899971c3990f1241069068239d3"
+  },
+  "memory": {
+    "connection_pattern": "3af97c0a127a2099baf1c6e9ea933dc0eea7fc2590f64f620f55b7ad215c69c6",
+    "entity_activity": "85ee61b405e4bb199f67088b1cff3cfe327e67879953fbb787203e0bd1183569",
+    "get_events": "1ac690c0b292f3e4eb1a470d1a4a6e445408a01dd496c3ce8b4a925cb4eae5c9",
+    "host_timeline": "48a0fd94d9b2f2fb32c6ddd3034c47234ac5ee7599ec8d7ed4d1aa983740c0ca",
+    "logon_graph": "624d4f12e9b1cbf116cd5d18193da3d90d0d9a789a39b91b17e8daf877e04771",
+    "pivot": "3e9dd0a7a807ebcbf16ff5cdaff78ee6337aa0b894a1b04ce81b7eb282a15a01",
+    "prevalence": "a5dfbdd22f4dc5ee669465622173f09e0cf474263a41c77a9c3912f1e2dd271b",
+    "process_lineage": "6c701f24f503445927f262ed804d618eb3dbc5178c49ba806ee03ef08646bda5",
+    "similar_incidents": "874e40efcdecea611f872611b7f2b87b1945bedd6797131a59129f33589eb79b"
+  },
+  "response": {
+    "list_actions": "059d59dd678e33d34e1b7978137552018632cf807e78c4d115be4de26701d45e",
+    "open_incident": "10e27ad9430038c1c15f6b9958d445e1ce5c6e08a56fd2d59c905e3de53e1e5e",
+    "request_containment": "61e1c25baefb421aefdc1e43079adffede32109ee3ebdbe580c34ce9cd2c0b3d"
+  }
+}

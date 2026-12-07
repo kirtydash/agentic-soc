@@ -1,0 +1,87 @@
+"""CLI handlers for Day 2: memory, tool pinning, the crew, and human approval."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import os
+import time
+
+from aal.agents.gateway import PINS_PATH, MCPHub
+
+
+def memory(args) -> int:
+    from aal.memory import build_memory
+    from aal.stream import read_events
+
+    alerts = [json.loads(line) for line in args.alerts.open() if line.strip()]
+    print(json.dumps(build_memory(read_events(args.events), alerts, args.db)))
+    return 0
+
+
+def pin_tools(args) -> int:
+    async def go() -> dict:
+        async with MCPHub(env={"AAL_MEMORY_DB": str(args.db)}, verify_pins=False) as hub:
+            for server, tools in hub.tools.items():
+                print(f"\n== {server}")
+                for t in tools:
+                    print(f"  {t.name}: {t.description}")
+            return hub.current_pins()
+
+    pins = asyncio.run(go())
+    PINS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    PINS_PATH.write_text(json.dumps(pins, indent=2, sort_keys=True) + "\n")
+    print(f"\npinned {sum(len(v) for v in pins.values())} tools to {PINS_PATH}; commit it after review")
+    return 0
+
+
+def investigate(args) -> int:
+    import anthropic
+
+    from aal.agents.crew import Crew, CrewConfig
+    from aal.memory import MemoryQueries
+
+    async def go() -> dict:
+        async with MCPHub(env={"AAL_MEMORY_DB": str(args.db)}) as hub:
+            crew = Crew(anthropic.AsyncAnthropic(), hub, MemoryQueries(args.db),
+                        CrewConfig(max_investigations=args.max_investigations))
+            return await crew.run()
+
+    started = time.monotonic()
+    report = asyncio.run(go())
+    report["seconds"] = round(time.monotonic() - started, 1)
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(report, indent=2, default=str))
+    print(json.dumps({k: report[k] for k in ("commander", "usage_tokens", "approx_cost_usd", "agent_runs")}, indent=2))
+    for inv in report["investigations"].values():
+        f = inv.get("findings", {})
+        print(f"{inv['id']} {inv['tenant']} {inv['clusters']} -> {f.get('verdict', inv['outcome'])} "
+              f"stages={[s['tactic'] for s in f.get('stages', [])]} dropped={len(inv.get('dropped', []))}")
+    print(f"\nfull report: {args.out}")
+    return 0
+
+
+def actions(args) -> int:
+    from aal.memory.store import connect_rw
+
+    conn = connect_rw(args.db)
+    for r in conn.execute("SELECT id, tenant, action, target, status, reason FROM actions ORDER BY created_ts"):
+        print(f"{r['id']}  {r['status']:17} {r['tenant']:8} {r['action']:28} {r['target']:16} {r['reason'][:70]}")
+    return 0
+
+
+def approve(args) -> int:
+    """Deliberately not an MCP tool: approval is a human action, outside every agent's reach."""
+    from aal.memory.store import connect_rw
+
+    conn = connect_rw(args.db)
+    row = conn.execute("SELECT status FROM actions WHERE id=?", (args.action_id,)).fetchone()
+    if row is None or row["status"] != "pending_approval":
+        print("no pending action with that id")
+        return 1
+    status = "rejected" if args.reject else "approved"
+    with conn:
+        conn.execute("UPDATE actions SET status=?, decided_ts=? WHERE id=?",
+                     (status, time.time(), args.action_id))
+    print(f"{args.action_id}: {status} by {os.environ.get('USER', 'operator')} (simulated execution)")
+    return 0
