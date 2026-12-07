@@ -133,6 +133,13 @@ def main(argv: list[str] | None = None) -> int:
     ab.add_argument("--max-investigations", type=int, default=6)
     ab.add_argument("--offline", action="store_true", help="rule-based crew: no API calls")
 
+    dm = sub.add_parser("demo", help="narrated end-to-end walkthrough (no API key needed)")
+    dm.add_argument("--db", type=Path, default=Path("data/memory.db"))
+    dm.add_argument("--events", type=Path, default=Path("data/events.jsonl"))
+    dm.add_argument("--filter-report", type=Path, default=Path("results/filter_report.json"))
+    dm.add_argument("--pause", action="store_true", help="wait for enter between acts")
+    dm.add_argument("--no-colour", action="store_true")
+
     ac = sub.add_parser("actions", help="list containment actions waiting for approval")
     ac.add_argument("--db", type=Path, default=Path("data/memory.db"))
 
@@ -142,6 +149,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--db", type=Path, default=Path("data/memory.db"))
 
     args = p.parse_args(argv)
+
+    if args.cmd == "demo":
+        from aal import demo
+
+        return demo.main(args)
 
     if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score", "redteam", "ablate"):
         from aal import cli_agents

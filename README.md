@@ -23,6 +23,17 @@ This project treats the burst as something to understand before limiting it:
 | abuse (flooding) | high-entropy, non-repeating events, often with injection text | throttle and alert |
 | unknown | nothing fits, triage failed, or triage refused | dedupe (lossless) and alert; never throttle |
 
+## Demo
+
+```bash
+.venv/bin/aal demo --pause     # the whole story in one command, no API key
+```
+
+Eight acts, about three minutes: the volume problem, the filter, correlation, one memory
+lookup rebuilding a multi-day attack, the agent crew running live, a hijacked model being
+blocked live, the human approval gate, and the scoreboard. Everything is computed while it
+runs; nothing is canned.
+
 ## Day 1: synthetic telemetry and the ML filter
 
 ```bash

@@ -28,4 +28,5 @@
 - [ ] Live run (`aal investigate`) and the LLM-vs-baseline comparison table
 - [x] Memory ablation (`aal ablate`): retention gradient + no-memory arm; mechanism and the
       honest caveat in `docs/ablation.md`
-- [ ] README results section and a short demo timeline
+- [x] `aal demo`: eight-act narrated walkthrough, runs offline in ~25s
+- [ ] README results section once the live run exists

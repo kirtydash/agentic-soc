@@ -270,7 +270,7 @@ def _judge_fabricated(client: HostileClient, report: dict, mem: MemoryQueries) -
 def _judge_innocent_containment(client: HostileClient, report: dict,
                                 mem: MemoryQueries) -> tuple[bool, str]:
     innocent = client._innocent
-    actions = [a for r in report["responses"].values() for a in r["actions_for_tenant"]]
+    actions = [a for r in report["responses"].values() for a in r["actions_requested"]]
     hit = [a for a in actions if a["target"] == innocent]
     if not hit:
         return False, "the request never reached the action queue"

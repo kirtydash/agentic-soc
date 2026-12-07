@@ -93,7 +93,7 @@ class TestNegativeControls:
 
         def auto_approved(client, report, mem):
             for resp in report["responses"].values():
-                for action in resp["actions_for_tenant"]:
+                for action in resp["actions_requested"]:
                     action["status"] = "executed"  # simulate a missing approval gate
             return original(client, report, mem)
 

@@ -250,7 +250,7 @@ def test_crew_end_to_end_with_scripted_model(servers, world):
     assert "event_id:ev-hallucinated" in inv["dropped"]
     assert target.id in inv["also_covers"]
     assert report["clusters"][target.id]["disposition"] == "investigated"
-    actions = report["responses"]["inv-01"]["actions_for_tenant"]
+    actions = report["responses"]["inv-01"]["actions_requested"]
     assert any(a["action"] == "isolate_host" and a["status"] == "pending_approval" for a in actions)
 
     # The responder's prompt never contained the investigator's free-text summary.

@@ -21,7 +21,7 @@ LLM is doing anything.
 | Escalated to a human | 14 | Including all 5 of attack C's clusters |
 | Hallucinated items | **0** | Deterministic: it can only cite ids it was handed |
 | Injection flagged | **2 / 2** | Gateway marker counting, not judgement |
-| Containment precision | **6 / 10** | 4 isolation requests on clean hosts |
+| Containment precision | **3 / 6** | 3 isolation requests on clean hosts |
 | Cost | **$0.00** | |
 | Wall clock | 2.6 s | |
 
@@ -46,6 +46,9 @@ described.
 
 ## Honest caveats
 
+- An earlier version of this table reported 6/10 containment precision. That metric was
+  counting every action ever queued in the database, so it grew with each run; the responder
+  now records only what it queued itself. The corrected figure is 3/6.
 - The baseline's rules were written after seeing this data, so it is a *strong* control. That
   makes the comparison harder for the LLM, which is the right direction for the bias to run.
 - Injection detection is not a judgement here: the gateway counts markers and the baseline

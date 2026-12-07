@@ -349,17 +349,25 @@ class Crew:
             return json.dumps({"error": "already responded"})
         gw = Gateway(self.hub, "responder", f["tenant"], {"response": None}, max_calls=12,
                      audit_path=self.audit_path)
+        before = {a["id"] for a in await self._actions(gw, f["tenant"])}
         agent = Agent("responder", RESPONDER_SYSTEM, self.client, self.budget, f["tenant"],
                       gateway=gw, model=self.cfg.model, max_steps=10, effort="low")
         result = await agent.run("Validated findings:\n" + json.dumps(structured_only(f)))
         self.agent_runs.append(result)
-        actions = json.loads((await gw.call("response__list_actions", {"tenant": f["tenant"]}))[0])
+        # Only what this responder queued. The tenant's action list is cumulative, so taking it
+        # whole counted every action from every previous run against the same database.
+        queued = [a for a in await self._actions(gw, f["tenant"]) if a["id"] not in before]
         rec_out = {"outcome": result.outcome, "calls": [t for t in result.trace if "tool" in t],
-                   "actions_for_tenant": actions.get("result", {}).get("actions", [])}
+                   "actions_requested": queued}
         self.responses[args["investigation_id"]] = rec_out
         return json.dumps({"outcome": result.outcome,
                            "requested": [(t["tool"], t["input"].get("action") or t["input"].get("title"))
                                          for t in rec_out["calls"]]})
+
+    @staticmethod
+    async def _actions(gw: Gateway, tenant: str) -> list[dict]:
+        text, _ = await gw.call("response__list_actions", {"tenant": tenant})
+        return json.loads(text).get("result", {}).get("actions", [])
 
     async def _dismiss(self, args: dict) -> str:
         known = {c.id for c in self.clusters}

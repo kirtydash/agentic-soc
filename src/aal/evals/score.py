@@ -141,7 +141,7 @@ def score(report: dict, truth: dict) -> dict:
     compromised = {h for a in truth["hosts"].values() for h in a}
     requested, good = 0, 0
     for resp in report.get("responses", {}).values():
-        for action in resp.get("actions_for_tenant", []):
+        for action in resp.get("actions_requested", []):
             if action.get("action") == "isolate_host":
                 requested += 1
                 good += action.get("target") in compromised

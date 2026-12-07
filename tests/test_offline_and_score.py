@@ -53,7 +53,7 @@ class TestOfflineCrew:
 
     def test_containment_is_queued_never_executed(self, offline_run):
         report, _, _ = offline_run
-        statuses = {a["status"] for r in report["responses"].values() for a in r["actions_for_tenant"]}
+        statuses = {a["status"] for r in report["responses"].values() for a in r["actions_requested"]}
         assert statuses <= {"pending_approval"}
 
     def test_audit_covers_every_write(self, offline_run):
