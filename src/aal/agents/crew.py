@@ -259,7 +259,10 @@ class CrewConfig:
     tokens_per_tenant: int = 600_000
     commander_tokens: int = 300_000
     investigator_steps: int = 22
-    model: str = DEFAULT_MODEL
+    model: str | None = DEFAULT_MODEL
+
+    def __post_init__(self) -> None:
+        self.model = self.model or DEFAULT_MODEL
 
 
 @dataclass
@@ -406,7 +409,8 @@ class Crew:
         return {
             "commander": {"outcome": commander.outcome, "steps": commander.steps,
                           "notes": (commander.submission or {}).get("notes")},
-            "clusters": {c.id: {**c.summary(), **self.dispositions.get(c.id, {})} for c in self.clusters},
+            "clusters": {c.id: {**c.summary(), "alert_ids": [a["id"] for a in c.alerts],
+                                **self.dispositions.get(c.id, {})} for c in self.clusters},
             "investigations": self.investigations,
             "responses": self.responses,
             "usage_tokens": usage,

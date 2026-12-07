@@ -107,7 +107,16 @@ def main(argv: list[str] | None = None) -> int:
     inv = sub.add_parser("investigate", help="run the agent crew over the alerts (calls the Claude API)")
     inv.add_argument("--db", type=Path, default=Path("data/memory.db"))
     inv.add_argument("--max-investigations", type=int, default=6)
+    inv.add_argument("--offline", action="store_true",
+                     help="deterministic no-LLM baseline: no API calls, no cost")
+    inv.add_argument("--model", default=None, help="override the agent model")
+    inv.add_argument("--audit", type=Path, default=Path("data/audit.jsonl"))
     inv.add_argument("--out", type=Path, default=Path("results/investigation.json"))
+
+    sc = sub.add_parser("score", help="grade an investigation report against ground truth")
+    sc.add_argument("--report", type=Path, default=Path("results/investigation.json"))
+    sc.add_argument("--events", type=Path, default=Path("data/events.jsonl"))
+    sc.add_argument("--out", type=Path, default=Path("results/score.json"))
 
     ac = sub.add_parser("actions", help="list containment actions waiting for approval")
     ac.add_argument("--db", type=Path, default=Path("data/memory.db"))
@@ -119,7 +128,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
 
-    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve"):
+    if args.cmd in ("memory", "pin-tools", "investigate", "actions", "approve", "score"):
         from aal import cli_agents
 
         return getattr(cli_agents, args.cmd.replace("-", "_"))(args)

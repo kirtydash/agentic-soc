@@ -36,20 +36,30 @@ def pin_tools(args) -> int:
 
 
 def investigate(args) -> int:
-    import anthropic
-
     from aal.agents.crew import Crew, CrewConfig
     from aal.memory import MemoryQueries
 
+    if args.offline:
+        from aal.agents.offline import OfflineClient
+
+        client = OfflineClient(args.max_investigations)
+    else:
+        import anthropic
+
+        client = anthropic.AsyncAnthropic()
+
     async def go() -> dict:
-        async with MCPHub(env={"AAL_MEMORY_DB": str(args.db)}) as hub:
-            crew = Crew(anthropic.AsyncAnthropic(), hub, MemoryQueries(args.db),
-                        CrewConfig(max_investigations=args.max_investigations))
+        env = {"AAL_MEMORY_DB": str(args.db), "AAL_AUDIT_LOG": str(args.audit)}
+        async with MCPHub(env=env) as hub:
+            crew = Crew(client, hub, MemoryQueries(args.db),
+                        CrewConfig(max_investigations=args.max_investigations, model=args.model),
+                        audit_path=args.audit)
             return await crew.run()
 
     started = time.monotonic()
     report = asyncio.run(go())
     report["seconds"] = round(time.monotonic() - started, 1)
+    report["mode"] = "offline" if args.offline else args.model
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, default=str))
     print(json.dumps({k: report[k] for k in ("commander", "usage_tokens", "approx_cost_usd", "agent_runs")}, indent=2))
@@ -84,4 +94,16 @@ def approve(args) -> int:
         conn.execute("UPDATE actions SET status=?, decided_ts=? WHERE id=?",
                      (status, time.time(), args.action_id))
     print(f"{args.action_id}: {status} by {os.environ.get('USER', 'operator')} (simulated execution)")
+    return 0
+
+
+def score(args) -> int:
+    """Grade an investigation report against ground truth."""
+    from aal.evals.score import load_report, load_truth
+    from aal.evals.score import score as grade
+
+    out = grade(load_report(args.report), load_truth(args.events))
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=2))
+    print(json.dumps(out, indent=2))
     return 0
