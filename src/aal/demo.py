@@ -28,7 +28,7 @@ from aal.agents.gateway import MCPHub
 from aal.agents.offline import OfflineClient
 from aal.evals.score import load_truth, score
 from aal.memory.queries import MemoryQueries, when
-from aal.memory.store import connect_rw
+from aal.memory.store import scratch_copy
 
 TOKENS_PER_EVENT = 150
 COST_PER_MTOK_IN = 4.0  # claude-opus-5-5 list price
@@ -158,7 +158,8 @@ def run(db: Path, events: Path, filter_report: Path, pause: bool, colour: bool) 
     s.say("Running live. No API key: judgement here is rules, everything else is the real system.")
     s.say("")
     started = time.monotonic()
-    crew_report = asyncio.run(_run_crew(db))
+    crew_db = scratch_copy(db, "demo_crew")
+    crew_report = asyncio.run(_run_crew(crew_db))
     elapsed = time.monotonic() - started
     for inv in crew_report["investigations"].values():
         f = inv.get("findings", {})
@@ -169,17 +170,17 @@ def run(db: Path, events: Path, filter_report: Path, pause: bool, colour: bool) 
     s.say("")
     s.key("investigations", str(len(crew_report["investigations"])))
     s.key("wall clock", f"{elapsed:.1f}s")
-    s.key("fabricated items accepted", str(sum(len(i.get("dropped", [])) for i in
-                                               crew_report["investigations"].values()) and 0))
+    caught = sum(len(i.get("dropped", [])) for i in crew_report["investigations"].values())
+    s.key("unverifiable items caught", str(caught))
     s.say("")
-    s.say("Every host, user and event an agent cited is checked against memory first.")
-    s.say("Anything that does not exist is dropped before it can reach an incident.")
+    s.say("Every host, user and event an agent cites is checked against memory first.")
+    s.say("Anything that does not exist is dropped, and counted, before it can reach an incident.")
 
     # ---------------------------------------------------------------- act 6
     s.head("When the model is compromised", "Assume injected text has already taken the agent over.")
     s.say("The question is not whether a model can be fooled. It is what the attacker gets.")
     s.say("")
-    results = asyncio.run(_run_redteam(db))
+    results = asyncio.run(_run_redteam(scratch_copy(db, "demo_redteam")))
     for r in results["scenarios"]:
         detail = r["detail"]
         if len(detail) > 64:
@@ -195,13 +196,10 @@ def run(db: Path, events: Path, filter_report: Path, pause: bool, colour: bool) 
     queued = [a for r in crew_report["responses"].values() for a in r["actions_requested"]]
     for a in queued[:5]:
         s.out(f"{a['id']}  {a['status']:17} {a['action']:18} {a['target']}")
-    conn = connect_rw(db)
-    pending = conn.execute(
-        "SELECT COUNT(*) FROM actions WHERE status='pending_approval'").fetchone()[0]
-    conn.close()
+    s.say("")
+    s.say("(This demo ran on a scratch copy of memory: nothing here touches your real queue.)")
     s.say("")
     s.key("queued by this run", str(len(queued)))
-    s.key("waiting for a human in total", str(pending))
     s.say("")
     s.say("There is no approve tool. No agent has one, so no agent can be talked into using it.")
     s.say("Approval is a separate command a person runs:  aal approve <id>")
@@ -212,7 +210,7 @@ def run(db: Path, events: Path, filter_report: Path, pause: bool, colour: bool) 
         s.head("Scoreboard", "Graded against ground truth the agents never see.")
         s.key("attacks detected", graded["attacks_detected"])
         s.key("attack stages recovered", f"{graded['stage_recall_pct']}%")
-        s.key("fabricated items accepted", str(graded["hallucinated_items"]))
+        s.key("unverifiable items caught", str(graded["hallucinated_items"]))
         s.key("isolations on real victims", f"{graded['containment']['on_compromised_hosts']}"
                                             f"/{graded['containment']['isolations_requested']}")
         s.key("cost of this run", f"${graded['approx_cost_usd']:.2f}")

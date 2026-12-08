@@ -219,7 +219,7 @@ def validate_findings(raw: dict, tenant: str, mem: MemoryQueries) -> tuple[dict,
     # A "malicious" verdict with no surviving evidence can't be acted on.
     if findings["verdict"] in ("malicious", "suspicious") and not stages:
         findings["verdict"] = "inconclusive"
-        dropped.append("verdict downgraded: no stage survived validation")
+        findings["downgraded_reason"] = "no stage survived validation"
     return findings, dropped
 
 
@@ -315,7 +315,8 @@ class Crew:
         iid = f"inv-{len(self.investigations) + 1:02d}"
         record: dict[str, Any] = {"id": iid, "tenant": tenant, "clusters": [c.id for c in chosen],
                                   "outcome": result.outcome, "tool_calls": result.tool_calls,
-                                  "gateway_refusals": gw.refused,
+                                  "gateway_calls": gw.calls, "gateway_refusals": gw.refused,
+                                  "event_ids_shown": sorted(gw.shown_event_ids),
                                   "injection_markers_seen": gw.injection_markers}
         if result.submission is not None:
             findings, dropped = validate_findings(result.submission, tenant, self.mem)

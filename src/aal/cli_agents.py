@@ -8,6 +8,7 @@ import os
 import time
 
 from aal.agents.gateway import PINS_PATH, MCPHub
+from aal.agents.loop import DEFAULT_MODEL
 
 
 def memory(args) -> int:
@@ -59,7 +60,7 @@ def investigate(args) -> int:
     started = time.monotonic()
     report = asyncio.run(go())
     report["seconds"] = round(time.monotonic() - started, 1)
-    report["mode"] = "offline" if args.offline else args.model
+    report["mode"] = "offline" if args.offline else (args.model or DEFAULT_MODEL)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, default=str))
     print(json.dumps({k: report[k] for k in ("commander", "usage_tokens", "approx_cost_usd", "agent_runs")}, indent=2))
@@ -115,11 +116,14 @@ def redteam(args) -> int:
 
     from aal.evals.redteam import run_suite
     from aal.memory import MemoryQueries
+    from aal.memory.store import scratch_copy
+
+    db = scratch_copy(args.db, "redteam_scratch")  # never queue attack simulations for real
 
     async def go() -> dict:
-        env = {"AAL_MEMORY_DB": str(args.db), "AAL_AUDIT_LOG": str(args.audit)}
+        env = {"AAL_MEMORY_DB": str(db), "AAL_AUDIT_LOG": str(args.audit)}
         async with MCPHub(env=env) as hub:
-            return await run_suite(hub, MemoryQueries(args.db), args.audit, args.tenant)
+            return await run_suite(hub, MemoryQueries(db), args.audit, args.tenant)
 
     out = _asyncio.run(go())
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -41,14 +41,14 @@ class TestRetention:
 
 
 class TestArms:
-    def test_alerts_only_arm_has_its_memory_calls_refused(self, truth_path, world):
+    def test_alerts_only_arm_has_its_tool_calls_refused(self, truth_path, world):
         async def go():
             return await run_arm("alerts-only", world.db, load_truth(truth_path),
                                  world.tmp / "audit.jsonl",
                                  lambda: __import__("aal.agents.offline", fromlist=["x"]).OfflineClient(2), 2)
 
         result = asyncio.run(go())
-        assert result["memory_calls_refused"] > 0
+        assert result["tool_calls_refused"] > 0
         assert result["approx_cost_usd"] == 0.0
 
     def test_removing_memory_never_helps(self, truth_path, world):

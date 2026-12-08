@@ -22,13 +22,13 @@ while raw telemetry ages out, so the arms isolate *memory depth*, not detection.
 
 ## Results (rule-based crew, full dataset)
 
-| arm | attacks | stage recall | campaign linking | memory calls (ok/refused) |
+| arm | attacks | stage recall | campaign linking | tool calls served / refused |
 |---|---|---|---|---|
-| full | 2/3 | **40.0%** | **33.3%** | 24 / 0 |
-| retention-96h | 2/3 | 40.0% | 33.3% | 24 / 0 |
-| retention-48h | 2/3 | 33.3% | 29.2% | 24 / 0 |
-| retention-24h | 2/3 | 33.3% | 29.2% | 24 / 0 |
-| alerts-only | 2/3 | 33.3% | 29.2% | 10 / 14 |
+| full | 2/3 | **40.0%** | **33.3%** | 18 / 0 |
+| retention-96h | 2/3 | 40.0% | 33.3% | 18 / 0 |
+| retention-48h | 2/3 | 33.3% | 29.2% | 18 / 0 |
+| retention-24h | 2/3 | 33.3% | 29.2% | 18 / 0 |
+| alerts-only | 2/3 | 33.3% | 29.2% | 4 / 14 |
 
 ## The mechanism, not just the number
 
@@ -66,8 +66,12 @@ short enough to cut day 2 loses the whole chain at once — there is no graceful
 For a product, that argues retention should be chosen against attack dwell time, not storage
 cost, and that "we keep 30 days" and "we keep 2 days" are not points on a continuum.
 
-**Counting tool calls was measuring the wrong thing.** The first version of the table showed 24
-memory calls in *every* arm, including the one with no memory server. The fixed-plan agent kept
-asking for tools it no longer had and the gateway refused each one for free. The table now
-splits calls that returned data from calls that were refused, which is also what makes the
-`alerts-only` row legible (10 ok / 14 refused).
+**Counting tool calls was measuring the wrong thing, twice.** The first version of the table
+showed 24 memory calls in *every* arm, including the one with no memory server: the fixed-plan
+agent kept asking for tools it no longer had and the gateway refused each one for free. The
+first fix split calls into ok and refused, but derived "ok" as the agent's attempts minus
+refusals, and the agent's attempts include its local `submit_findings` call. That is why the
+no-memory arm still showed 10 calls "ok": 6 were `submit_findings` and 4 were intel lookups.
+The column now comes from the gateway's own count of calls that reached a server, and is
+labelled *tool* calls because memory and intel share it. With memory: 18 served. Without it: 4,
+all of them intel. A code review caught this, not a test.

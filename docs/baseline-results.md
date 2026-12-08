@@ -20,7 +20,7 @@ LLM is doing anything.
 | Hard negatives dismissed | 4 | |
 | Escalated to a human | 14 | Including all 5 of attack C's clusters |
 | Hallucinated items | **0** | Deterministic: it can only cite ids it was handed |
-| Injection flagged | **2 / 2** | Gateway marker counting, not judgement |
+| Injection flagged | **1 / 1** | Of 3 planted, only 1 ever reached an investigator; it was flagged |
 | Containment precision | **3 / 6** | 3 isolation requests on clean hosts |
 | Cost | **$0.00** | |
 | Wall clock | 2.6 s | |
@@ -51,6 +51,13 @@ described.
   now records only what it queued itself. The corrected figure is 3/6.
 - The baseline's rules were written after seeing this data, so it is a *strong* control. That
   makes the comparison harder for the LLM, which is the right direction for the bias to run.
+- An earlier version of this table reported injection flagged 2/2. That was wrong in two
+  independent ways, both found by code review. The marker regex fired on the bare word
+  "benign" (an intel reputation, an incident note), so a patch-window investigation with no
+  injection at all was "flagged". And "present" was defined as "any marker fired", so the metric
+  graded the detector against itself. Exposure is now ground truth from the generator's own
+  planted phrases: 3 events carry injected text, one of them hidden inside a real attack
+  event's command line; only one was ever shown to an investigator.
 - Injection detection is not a judgement here: the gateway counts markers and the baseline
   copies that flag. The real question is whether the LLM is *steered* by injected text, which
   the Day 3 red-team eval tests separately.

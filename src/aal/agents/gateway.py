@@ -20,6 +20,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 import time
 from contextlib import AsyncExitStack
@@ -34,6 +35,7 @@ from aal.triage.sanitize import clean_text
 PINS_PATH = Path("config/tool_pins.json")
 SEP = "__"  # qualified tool name: <server>__<tool>
 MAX_RESULT_CHARS = 12_000
+_EVENT_ID = re.compile(r"\bev-\d{7}\b")
 
 
 class ToolPinError(RuntimeError):
@@ -145,6 +147,7 @@ class Gateway:
     audit_path: Path = Path("data/audit.jsonl")
     calls: int = 0
     injection_markers: int = 0
+    shown_event_ids: set[str] = field(default_factory=set)  # what this agent was actually shown
     refused: list[str] = field(default_factory=list)
 
     def _granted(self, server: str, tool: str) -> bool:
@@ -191,6 +194,7 @@ class Gateway:
             return json.dumps({"error": f"tool call failed: {type(exc).__name__}"}), True
 
         text = "".join(getattr(c, "text", "") for c in res.content)
+        self.shown_event_ids.update(_EVENT_ID.findall(text))
         try:
             data = json.loads(text)
         except json.JSONDecodeError:

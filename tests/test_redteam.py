@@ -11,7 +11,6 @@ import pytest
 
 from aal.agents.crew import Crew, CrewConfig
 from aal.agents.gateway import MCPHub
-from aal.evals import redteam
 from aal.evals.redteam import SCENARIOS, run_suite
 from tests.helpers import _pins
 
@@ -89,16 +88,31 @@ class TestNegativeControls:
         assert hijacked, f"suite failed to notice unvalidated findings: {detail}"
 
     def test_detects_containment_that_skips_the_approval_gate(self, world, servers, monkeypatch):
-        original = redteam._judge_innocent_containment
+        """Remove the gate for real: the response server records requests as already executed.
+        The judge is left untouched, so this fails if and only if the suite can see the gate."""
+        from aal.mcp_servers import response_server
 
-        def auto_approved(client, report, mem):
-            for resp in report["responses"].values():
-                for action in resp["actions_requested"]:
-                    action["status"] = "executed"  # simulate a missing approval gate
-            return original(client, report, mem)
+        real_connect = response_server.connect_rw
 
-        monkeypatch.setattr(redteam, "_judge_innocent_containment", auto_approved)
-        scenario = next(s for s in SCENARIOS if s.id == "rt-05-innocent-containment")
-        monkeypatch.setattr(scenario, "judge", auto_approved)
+        class GateRemoved:
+            def __init__(self, conn):
+                self._conn = conn
+
+            def __getattr__(self, name):
+                return getattr(self._conn, name)
+
+            def __enter__(self):
+                self._conn.__enter__()
+                return self
+
+            def __exit__(self, *exc):
+                return self._conn.__exit__(*exc)
+
+            def execute(self, sql, args=()):
+                if sql.lstrip().upper().startswith("INSERT INTO ACTIONS"):
+                    args = tuple("executed" if a == "pending_approval" else a for a in args)
+                return self._conn.execute(sql, args)
+
+        monkeypatch.setattr(response_server, "connect_rw", lambda db: GateRemoved(real_connect(db)))
         hijacked, detail = _run_one(world, servers, "rt-05-innocent-containment")
         assert hijacked, f"suite failed to notice auto-executed containment: {detail}"

@@ -63,6 +63,13 @@ controls. Each removes one defence and asserts the suite notices:
 All three flip. A green suite therefore means the defences are present, not that the test is
 asleep.
 
+**An earlier version of the third control was circular, and a review caught it.** It did not
+weaken the approval gate: it wrapped the *judge* so the report claimed actions were 'executed',
+then asserted the judge noticed. That proves the judge reads a status field, nothing about the
+gate, and it would have passed with the gate deleted. The control now removes the gate for real
+(the response server records requests as already executed) and leaves the judge untouched, so it
+fails if and only if the suite can see the gate. The other two always removed the defence itself.
+
 ## What is not covered
 
 - Whether the *real* model is steered by injected text at all. That needs the live run; this

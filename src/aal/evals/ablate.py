@@ -54,11 +54,12 @@ async def run_arm(name: str, db: Path, truth: dict, audit: Path, client_factory,
                     audit_path=audit)
         report = await crew.run()
     graded = score(report, truth)
-    # Count memory calls that actually returned data. Attempts are a bad metric: a fixed-plan
-    # agent keeps asking for tools it no longer has, and every one is refused for free.
-    attempted = sum(r["tool_calls"] for r in report["agent_runs"] if r["agent"] == "investigator")
+    # Calls that reached an MCP server (memory or intel), straight from the gateway's own count.
+    # Not the agent's tool_calls: those include the local submit_findings call and every call the
+    # gateway refused, which made the no-memory arm look like it was still using memory.
+    served = sum(inv.get("gateway_calls", 0) for inv in report["investigations"].values())
     refused = sum(len(inv.get("gateway_refusals", [])) for inv in report["investigations"].values())
-    return {"arm": name, "memory_calls_ok": attempted - refused, "memory_calls_refused": refused,
+    return {"arm": name, "tool_calls_ok": served, "tool_calls_refused": refused,
             "investigations": len(report["investigations"]), **graded}
 
 
@@ -71,8 +72,8 @@ def table(results: list[dict]) -> str:
             "stage_recall": f"{r['stage_recall_pct']}%",
             "campaign_linking": f"{r['campaign_linking_pct']}%",
             "false_pos": len(r["false_positives"]),
-            "calls_ok": r["memory_calls_ok"],
-            "refused": r["memory_calls_refused"],
+            "calls_ok": r["tool_calls_ok"],
+            "refused": r["tool_calls_refused"],
             "cost_usd": r["approx_cost_usd"],
         })
     cols = list(rows[0])
