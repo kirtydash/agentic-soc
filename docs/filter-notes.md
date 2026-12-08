@@ -13,11 +13,21 @@ across 15 ATT&CK stages, and 238 hard negatives. Pass budget: 0.5%.
 | 5 | Indicator novelty next to the forest: each binary indicator weighted by −log(frequency in training) | 87% | 1.71% | 2,131 | Recall recovered. FPs flooded from ordinary logons: a sparse, near-tied cluster sitting exactly on the single global threshold |
 | 6 | **One forest and threshold per event type, strict `>`** | **87%** | **0.12%** | **671** | Final. Logons, processes and network connections get their own baselines |
 
+> **Correction (see `docs/filter-ablation.md`).** The table above reads as a causal story:
+> novelty fixed recall, then per-type models fixed the false positives. A later 2×2 ablation
+> shows that is not right. Per-type models *alone* also recover recall fully — novelty got the
+> credit only because I happened to build it first. The two are substitutes for recall and
+> complements for precision. The sequence below is an honest record of how the work went; it
+> is not evidence about which idea matters.
+
 ## Takeaways (interview talking points)
 
 - **Unsupervised density models can't see what never varies in normal data.** The signals that
-  matter most in security are exactly those. A hybrid of a density model plus learned
-  indicator surprise isn't a hack; it's the reason the "hybrid" is needed.
+  matter most in security are exactly those. Two independent fixes work: score those
+  indicators explicitly, or give each event type its own model so the signal is no longer
+  drowned. Together they cut alert volume threefold (ablation above).
+- **Sequential development misattributes causes.** Build A, then B, and A gets credit for
+  whatever both would have achieved. Only a factorial ablation separates them.
 - **Cold start is a data problem, not a threshold problem.** Warm the state on history, then
   train.
 - **Baseline per entity type.** One global model lets the sparsest event class decide the

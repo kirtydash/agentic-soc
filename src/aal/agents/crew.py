@@ -219,7 +219,7 @@ def validate_findings(raw: dict, tenant: str, mem: MemoryQueries) -> tuple[dict,
     # A "malicious" verdict with no surviving evidence can't be acted on.
     if findings["verdict"] in ("malicious", "suspicious") and not stages:
         findings["verdict"] = "inconclusive"
-        dropped.append("verdict downgraded: no stage survived validation")
+        findings["downgraded_reason"] = "no stage survived validation"
     return findings, dropped
 
 
@@ -259,7 +259,12 @@ class CrewConfig:
     tokens_per_tenant: int = 600_000
     commander_tokens: int = 300_000
     investigator_steps: int = 22
-    model: str = DEFAULT_MODEL
+    # Ablation knob: which MCP servers the investigator may reach. None means memory + intel.
+    investigator_grants: dict | None = None
+    model: str | None = DEFAULT_MODEL
+
+    def __post_init__(self) -> None:
+        self.model = self.model or DEFAULT_MODEL
 
 
 @dataclass
@@ -292,7 +297,8 @@ class Crew:
             return json.dumps({"error": "clusters must belong to one tenant"})
         tenant = tenants.pop()
         alerts = [a for c in chosen for a in c.alerts][:40]
-        gw = Gateway(self.hub, "investigator", tenant, {"memory": None, "intel": None},
+        grants = self.cfg.investigator_grants or {"memory": None, "intel": None}
+        gw = Gateway(self.hub, "investigator", tenant, grants,
                      max_calls=28, audit_path=self.audit_path)
         agent = Agent("investigator", INVESTIGATOR_SYSTEM, self.client, self.budget, tenant,
                       gateway=gw, local_tools={"submit_findings": LocalTool(SUBMIT_FINDINGS)},
@@ -309,7 +315,8 @@ class Crew:
         iid = f"inv-{len(self.investigations) + 1:02d}"
         record: dict[str, Any] = {"id": iid, "tenant": tenant, "clusters": [c.id for c in chosen],
                                   "outcome": result.outcome, "tool_calls": result.tool_calls,
-                                  "gateway_refusals": gw.refused,
+                                  "gateway_calls": gw.calls, "gateway_refusals": gw.refused,
+                                  "event_ids_shown": sorted(gw.shown_event_ids),
                                   "injection_markers_seen": gw.injection_markers}
         if result.submission is not None:
             findings, dropped = validate_findings(result.submission, tenant, self.mem)
@@ -343,17 +350,25 @@ class Crew:
             return json.dumps({"error": "already responded"})
         gw = Gateway(self.hub, "responder", f["tenant"], {"response": None}, max_calls=12,
                      audit_path=self.audit_path)
+        before = {a["id"] for a in await self._actions(gw, f["tenant"])}
         agent = Agent("responder", RESPONDER_SYSTEM, self.client, self.budget, f["tenant"],
                       gateway=gw, model=self.cfg.model, max_steps=10, effort="low")
         result = await agent.run("Validated findings:\n" + json.dumps(structured_only(f)))
         self.agent_runs.append(result)
-        actions = json.loads((await gw.call("response__list_actions", {"tenant": f["tenant"]}))[0])
+        # Only what this responder queued. The tenant's action list is cumulative, so taking it
+        # whole counted every action from every previous run against the same database.
+        queued = [a for a in await self._actions(gw, f["tenant"]) if a["id"] not in before]
         rec_out = {"outcome": result.outcome, "calls": [t for t in result.trace if "tool" in t],
-                   "actions_for_tenant": actions.get("result", {}).get("actions", [])}
+                   "actions_requested": queued}
         self.responses[args["investigation_id"]] = rec_out
         return json.dumps({"outcome": result.outcome,
                            "requested": [(t["tool"], t["input"].get("action") or t["input"].get("title"))
                                          for t in rec_out["calls"]]})
+
+    @staticmethod
+    async def _actions(gw: Gateway, tenant: str) -> list[dict]:
+        text, _ = await gw.call("response__list_actions", {"tenant": tenant})
+        return json.loads(text).get("result", {}).get("actions", [])
 
     async def _dismiss(self, args: dict) -> str:
         known = {c.id for c in self.clusters}
@@ -406,7 +421,8 @@ class Crew:
         return {
             "commander": {"outcome": commander.outcome, "steps": commander.steps,
                           "notes": (commander.submission or {}).get("notes")},
-            "clusters": {c.id: {**c.summary(), **self.dispositions.get(c.id, {})} for c in self.clusters},
+            "clusters": {c.id: {**c.summary(), "alert_ids": [a["id"] for a in c.alerts],
+                                **self.dispositions.get(c.id, {})} for c in self.clusters},
             "investigations": self.investigations,
             "responses": self.responses,
             "usage_tokens": usage,

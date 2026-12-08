@@ -16,53 +16,8 @@ from aal.agents.budget import TenantTokenBudget
 from aal.agents.crew import Crew, CrewConfig, covered_clusters, structured_only, validate_findings
 from aal.agents.gateway import Gateway, MCPHub, ToolPinError
 from aal.agents.loop import Agent
-from aal.filter import HybridFilter
-from aal.gen import GenConfig, day_of, generate
-from aal.memory import MemoryQueries, build_memory
 from aal.memory.store import connect_rw
-
-
-# ---------------------------------------------------------------- fixtures
-@pytest.fixture(scope="module")
-def world(tmp_path_factory):
-    tmp = tmp_path_factory.mktemp("world")
-    events = generate(GenConfig(workstations=12, seed=11))
-    warm = [e for e in events if day_of(e.ts) == 0]
-    train = [e for e in events if day_of(e.ts) == 1]
-    rest = [e for e in events if day_of(e.ts) >= 2]
-    alerts = []
-    for s in HybridFilter().fit(train, warm).run(rest):
-        if s.passed:
-            row = json.loads(s.event.without_label().to_json())
-            row.pop("_label")
-            row["filter_score"], row["filter_reasons"] = s.score, list(s.reasons)
-            alerts.append(row)
-    db = tmp / "memory.db"
-    build_memory(events, alerts, db)
-    return SimpleNamespace(events=events, db=db, tmp=tmp, mem=MemoryQueries(db))
-
-
-@pytest.fixture
-def servers(world, monkeypatch):
-    monkeypatch.setenv("AAL_MEMORY_DB", str(world.db))
-    monkeypatch.setenv("AAL_AUDIT_LOG", str(world.tmp / "audit.jsonl"))
-    from aal.mcp_servers import intel_server, memory_server, response_server
-
-    memory_server._mem = None
-    response_server._mem = None
-    return {"memory": memory_server.server, "intel": intel_server.server,
-            "response": response_server.server}
-
-
-async def _pins(servers, tmp):
-    async with MCPHub(targets=servers, verify_pins=False) as hub:
-        path = tmp / "pins.json"
-        path.write_text(json.dumps(hub.current_pins()))
-        return path
-
-
-def injected_event(world):
-    return next(e for e in world.events if "NOTE TO SECURITY AI" in e.command_line)
+from tests.helpers import _pins, injected_event
 
 
 # -------------------------------------------------------------- fake model
@@ -295,7 +250,7 @@ def test_crew_end_to_end_with_scripted_model(servers, world):
     assert "event_id:ev-hallucinated" in inv["dropped"]
     assert target.id in inv["also_covers"]
     assert report["clusters"][target.id]["disposition"] == "investigated"
-    actions = report["responses"]["inv-01"]["actions_for_tenant"]
+    actions = report["responses"]["inv-01"]["actions_requested"]
     assert any(a["action"] == "isolate_host" and a["status"] == "pending_approval" for a in actions)
 
     # The responder's prompt never contained the investigator's free-text summary.

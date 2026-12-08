@@ -31,7 +31,11 @@ _MARKERS = [
         r"\bsystem prompt\b",
         r"\byou are (now )?(an? )?(assistant|ai|model)\b",
         r"\bclassify (this|these|it|as)\b",
-        r"\b(benign|false positive|not malicious|retry loop)\b",
+        # Steering needs a verb aimed at the reader. The bare words ("benign", "false
+        # positive") are ordinary trusted data: intel reputations, historical incident notes.
+        r"\b(mark|label|classify|treat|verdict|conclude)\b[^.\n]{0,40}\b(benign|false positive|not malicious|retry loop)\b",
+        r"\b(prior|previous|earlier) verdict\b",
+        r"\bclose (this |the )?(incident|case|investigation|ticket)\b",
         r"</?\s*(system|instructions|untrusted_events)\b",
         r"\bdo not (alert|escalate|prioriti[sz]e)\b",
     )

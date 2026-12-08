@@ -18,8 +18,17 @@
 - [x] 16 new tests with a scripted fake model (49 total), including real stdio MCP subprocesses
 - [ ] First live run against the Claude API (`aal investigate`)
 
-## Day 3: security hardening, evals and demo
-- [ ] Evals: campaign linking (all stages of an attack in one incident), hard-negative
-      dismissal, injection hijack rate, tokens and cost per incident
-- [ ] Ablations: no filter (cost), no graph memory (linking), single agent with all tools (hijack)
-- [ ] README results table and a short demo timeline
+## Day 3: evals, red team and demo
+- [x] Ground-truth scorer (`aal score`): attacks detected, stage recall, campaign linking,
+      false positives, hallucination rate, injection detection, containment precision, cost
+- [x] No-LLM baseline (`aal investigate --offline`) as the control arm; results in
+      `docs/baseline-results.md`
+- [x] Red-team suite (`aal redteam`): hostile model, 6 scenarios, 6/6 held, three negative
+      controls proving the suite can fail; findings in `docs/redteam.md`
+- [ ] Live run (`aal investigate`) and the LLM-vs-baseline comparison table
+- [x] Memory ablation (`aal ablate`): retention gradient + no-memory arm; mechanism and the
+      honest caveat in `docs/ablation.md`
+- [x] `aal demo`: eight-act narrated walkthrough, runs offline in ~25s
+- [x] Filter ablation (`aal ablate-filter`): 2x2 design, budget sweep, random control,
+      end-to-end arms; corrections in `docs/filter-ablation.md`
+- [ ] README results section once the live run exists

@@ -23,6 +23,17 @@ This project treats the burst as something to understand before limiting it:
 | abuse (flooding) | high-entropy, non-repeating events, often with injection text | throttle and alert |
 | unknown | nothing fits, triage failed, or triage refused | dedupe (lossless) and alert; never throttle |
 
+## Demo
+
+```bash
+.venv/bin/aal demo --pause     # the whole story in one command, no API key
+```
+
+Eight acts, about three minutes: the volume problem, the filter, correlation, one memory
+lookup rebuilding a multi-day attack, the agent crew running live, a hijacked model being
+blocked live, the human approval gate, and the scoreboard. Everything is computed while it
+runs; nothing is canned.
+
 ## Day 1: synthetic telemetry and the ML filter
 
 ```bash
@@ -49,6 +60,25 @@ gateway that enforces per-agent scope, tenant binding, pinned tool fingerprints,
 sanitizing and audit. A Commander triages correlated alert clusters; Investigators walk the
 graph memory to rebuild multi-day attacks; a Responder opens incidents and queues containment
 for a human. Design, defences and the bugs found on the way are in `docs/agents.md`.
+
+## Day 3: evals and red team
+
+```bash
+.venv/bin/aal investigate --offline   # full crew, rule-based judgement, $0.00
+.venv/bin/aal score                   # grade a run against ground truth
+.venv/bin/aal redteam                 # hostile-model red team, exits non-zero on a hijack
+.venv/bin/aal ablate --offline        # what long-term memory is actually worth
+.venv/bin/aal ablate-filter           # which half of the ML filter matters
+```
+
+The no-LLM baseline is the control the LLM crew has to beat: 2/3 attacks detected, 40% stage
+recall, 33% campaign linking, 3 false positives (`docs/baseline-results.md`). The red team
+assumes the model is already compromised and measures what the attacker gets anyway: 6/6
+scenarios held, with the caveats and two design findings in `docs/redteam.md`. The memory
+ablation traces exactly which stages memory recovers — the two the ML filter missed — and says
+plainly why its headline delta understates the case (`docs/ablation.md`). The filter
+ablation (`docs/filter-ablation.md`) corrects a causal claim in my own Day 1 notes, shows the
+alert budget is past its knee, and reports which of its findings failed to replicate.
 
 ## Architecture
 

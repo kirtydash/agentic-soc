@@ -79,6 +79,20 @@ def connect_rw(db: Path) -> sqlite3.Connection:
     return conn
 
 
+def scratch_copy(db: Path, name: str) -> Path:
+    """A throwaway copy of memory for anything that writes (demo, red team).
+
+    Those runs queue incidents and containment requests, including deliberate attack
+    simulations. Against the real database they would sit in the human approval queue next to
+    genuine findings, and `aal approve` could be pointed at one.
+    """
+    import shutil
+
+    dest = db.parent / f"{name}.db"
+    shutil.copy2(db, dest)
+    return dest
+
+
 def connect_ro(db: Path) -> sqlite3.Connection:
     """Read-only at the database level: the memory MCP server cannot write even if asked to.
 
