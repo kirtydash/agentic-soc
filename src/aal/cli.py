@@ -159,6 +159,12 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
 
+    from aal.secrets import load_api_key
+
+    if load_api_key() == "refused":
+        print("ignoring the key file: it must start with sk-ant- and be mode 600 "
+              "(chmod 600 ~/.config/aal/anthropic_key)", file=sys.stderr)
+
     if args.cmd == "demo":
         from aal import demo
 

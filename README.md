@@ -80,6 +80,12 @@ plainly why its headline delta understates the case (`docs/ablation.md`). The fi
 ablation (`docs/filter-ablation.md`) corrects a causal claim in my own Day 1 notes, shows the
 alert budget is past its knee, and reports which of its findings failed to replicate.
 
+## Deep dive
+
+`docs/deep-dive.md` — what the system is, the six design decisions worth defending, what the
+measurements actually support (and where they are weaker than they look), the nine bugs found
+along the way, likely interview questions, and the known holes.
+
 ## Architecture
 
 ```
