@@ -159,6 +159,17 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
 
+    from aal.secrets import load_api_key
+
+    # Only warn about a bad key file when the command actually needs the API. Offline
+    # commands (demo, redteam, --offline runs) print nothing.
+    if args.cmd in ("investigate", "ablate", "ablate-filter") and not getattr(args, "offline", False):
+        if load_api_key() == "refused":
+            print("ignoring the key file: it must start with sk-ant- and be mode 600 "
+                  "(chmod 600 ~/.config/aal/anthropic_key)", file=sys.stderr)
+    else:
+        load_api_key()
+
     if args.cmd == "demo":
         from aal import demo
 
